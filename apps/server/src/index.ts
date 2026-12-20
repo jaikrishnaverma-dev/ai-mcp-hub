@@ -11,6 +11,7 @@ import helmet from 'helmet';
 import { connectDatabase, disconnectDatabase, logger } from './config/index.js';
 import { handleMcpRequest, handleMcpDelete } from './mcp/transport.js';
 import { apiRouter } from './api/routes.js';
+import { ecoRouter } from './api/eco-routes.js';
 
 import path from 'path';
 import fs from 'fs';
@@ -80,6 +81,7 @@ async function main() {
   app.delete('/mcp/:slug', handleMcpDelete);
 
   // REST API routes for web portal
+  app.use('/api', ecoRouter);
   app.use('/api', apiRouter);
 
   // Serve static portal build if present (for single-port deployment on Hostinger / VPS)

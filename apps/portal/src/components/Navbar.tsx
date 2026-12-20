@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu.js';
 import { type UserProfile, setActiveUser } from '../api/client.js';
+import { EcoAppsSwitcher } from './EcoAppsSwitcher.js';
 import {
   Sparkles,
   Database,
@@ -131,6 +132,9 @@ export function Navbar({
               <span>Sign In</span>
             </Button>
           )}
+
+          {/* Apptiva Ecosystem App Switcher */}
+          <EcoAppsSwitcher currentAppKey="mcp-hub" />
 
           {/* Dark / Light Toggle */}
           <button

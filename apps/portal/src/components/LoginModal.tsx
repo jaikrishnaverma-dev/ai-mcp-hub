@@ -75,18 +75,30 @@ export function LoginModal({ open, onOpenChange, onSuccess, reason }: LoginModal
           </DialogDescription>
         </DialogHeader>
 
-        {/* Powered by Spent App Banner */}
-        <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 text-xs">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <div className="leading-tight">
-              <span className="text-[11px] text-zinc-500 dark:text-zinc-400 block">Single Sign-On</span>
-              <span className="font-semibold text-emerald-700 dark:text-emerald-300">Powered by Spent App</span>
+        {/* Powered by Spent App Banner + One-Click SSO */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 text-xs">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <div className="leading-tight">
+                <span className="text-[11px] text-zinc-500 dark:text-zinc-400 block">Single Sign-On</span>
+                <span className="font-semibold text-emerald-700 dark:text-emerald-300">Powered by Spent App</span>
+              </div>
             </div>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-100/70 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-medium">
+              apptiva.in
+            </span>
           </div>
-          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-100/70 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-medium">
-            apptiva.in
-          </span>
+
+          <a
+            href={`/api/auth/eco/start?returnTo=${encodeURIComponent(
+              typeof window !== 'undefined' ? window.location.pathname || '/brief' : '/brief'
+            )}`}
+            className="flex w-full h-10 items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs transition-colors shadow-xs"
+          >
+            <LogIn className="h-3.5 w-3.5" />
+            <span>Continue with Spent App SSO</span>
+          </a>
         </div>
 
         {error && (

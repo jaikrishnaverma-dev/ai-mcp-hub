@@ -14,6 +14,7 @@ import { LoginModal } from './components/LoginModal.js';
 import {
   api,
   getActiveUser,
+  setActiveUser,
   type UserProfile,
   type Skill,
   type McpTool,
@@ -62,13 +63,27 @@ export function App() {
     }
   }, [darkMode]);
 
-  // Load current user profile on startup
+  // Load current user profile on startup (hydrate from Eco-Login SSO cookie if present)
   useEffect(() => {
-    api.getMe()
-      .then((res) => {
-        if (res.user) setCurrentUser(res.user);
+    fetch('/api/auth/eco/session', { credentials: 'include' })
+      .then((res) => res.json())
+      .then((data: { authenticated?: boolean; user?: UserProfile | null }) => {
+        if (data?.authenticated && data.user) {
+          setActiveUser(data.user);
+          setCurrentUser(data.user);
+          return;
+        }
+        return api.getMe().then((res) => {
+          if (res.user) setCurrentUser(res.user);
+        });
       })
-      .catch(() => {});
+      .catch(() => {
+        api.getMe()
+          .then((res) => {
+            if (res.user) setCurrentUser(res.user);
+          })
+          .catch(() => {});
+      });
   }, []);
 
   const handleOpenLogin = (reason?: string) => {
@@ -82,6 +97,7 @@ export function App() {
   };
 
   const handleLogout = () => {
+    fetch('/api/auth/eco/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
     setCurrentUser(null);
   };
 
