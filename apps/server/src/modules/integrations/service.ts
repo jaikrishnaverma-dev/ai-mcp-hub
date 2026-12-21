@@ -80,6 +80,7 @@ export class ExternalMcpService {
     toolName: string,
     args: Record<string, unknown>,
     token?: string,
+    ecoUser?: { email?: string; spentUserId?: string | number },
   ): Promise<RemoteToolResult> {
     try {
       const headers: Record<string, string> = {
@@ -88,6 +89,19 @@ export class ExternalMcpService {
       };
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      // For Apptiva ecosystem Spent App MCP calls, forward verified ecosystem identity
+      // so users never have to refresh static tokens manually inside our own platform.
+      const ecoSecret = process.env['ECO_MCP_SECRET'];
+      if (ecoSecret && url.includes('apptiva.in') && (ecoUser?.email || ecoUser?.spentUserId)) {
+        headers['X-Eco-Mcp-Secret'] = ecoSecret;
+        if (ecoUser.email) {
+          headers['X-Eco-User-Email'] = ecoUser.email;
+        }
+        if (ecoUser.spentUserId !== undefined && ecoUser.spentUserId !== null) {
+          headers['X-Eco-User-Id'] = String(ecoUser.spentUserId);
+        }
       }
 
       const payloadArgs = { ...args };

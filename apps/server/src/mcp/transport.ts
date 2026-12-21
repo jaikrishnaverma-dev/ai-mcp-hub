@@ -158,10 +158,16 @@ export async function handleMcpRequest(req: Request, res: Response): Promise<voi
         { tool: toolName, url: remoteTool.mcpUrl, userId: ctx.userId },
         'Proxying tool call to remote external MCP server',
       );
-      // Auto-inject user's saved Spent App bearer token
+      // Auto-inject ecosystem identity (plus legacy bearer token fallback if present)
       const userDoc = await User.findById(ctx.userId);
       const token = remoteTool.authToken || userDoc?.spentBearer;
-      const res = await externalMcpService.proxyToolCall(remoteTool.mcpUrl, toolName, args, token);
+      const res = await externalMcpService.proxyToolCall(
+        remoteTool.mcpUrl,
+        toolName,
+        args,
+        token,
+        userDoc ? { email: userDoc.email, spentUserId: userDoc.externalId } : undefined,
+      );
       return res as unknown as Record<string, unknown>;
     }
 
