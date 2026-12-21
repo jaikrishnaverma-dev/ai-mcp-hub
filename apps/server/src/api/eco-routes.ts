@@ -7,6 +7,7 @@
 import crypto from 'crypto';
 import { Router, type Request, type Response } from 'express';
 import { User } from '../modules/auth/model.js';
+import { Endpoint } from '../modules/endpoints/model.js';
 import { logger } from '../config/index.js';
 
 const ECO_TX_COOKIE = 'mcphub_eco_tx';
@@ -346,4 +347,120 @@ ecoRouter.post('/auth/eco/logout', (_req: Request, res: Response) => {
   res.append('Set-Cookie', serializeCookie(ECO_SESSION_COOKIE, '', { maxAgeSec: 0 }));
   res.append('Set-Cookie', serializeCookie(ECO_TX_COOKIE, '', { maxAgeSec: 0 }));
   res.json({ ok: true });
+});
+
+// Ecosystem workflow list for Duo AI Assistant (auto-provisions user's default workflows if none exist)
+ecoRouter.get('/eco/workflows', async (req: Request, res: Response) => {
+  const emailRaw = typeof req.query['email'] === 'string' ? req.query['email'] : '';
+  const spentUserIdRaw =
+    typeof req.query['spentUserId'] === 'string' ? req.query['spentUserId'].trim() : '';
+  const cleanEmail = emailRaw.trim().toLowerCase();
+
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    res.status(400).json({ error: 'Valid email query parameter is required.' });
+    return;
+  }
+
+  const publicUrl = (process.env['PUBLIC_URL'] || 'https://mcphub.apptiva.in').replace(/\/$/, '');
+
+  try {
+    let user = await User.findOne({
+      $or: [
+        ...(spentUserIdRaw ? [{ externalId: spentUserIdRaw }] : []),
+        { email: cleanEmail },
+      ],
+    });
+
+    if (!user) {
+      user = await User.create({
+        externalId: spentUserIdRaw || `email:${cleanEmail}`,
+        email: cleanEmail,
+        name: cleanEmail.split('@')[0] || 'User',
+        timezone: 'Asia/Kolkata',
+      });
+    }
+
+    let endpoints = await Endpoint.find({ ownerId: user._id, status: 'active' })
+      .sort({ createdAt: 1 })
+      .lean();
+
+    if (endpoints.length === 0) {
+      const defaults = [
+        {
+          ownerId: user._id,
+          name: 'Daily Assistant',
+          toolAllowlist: [
+            'get_daily_brief',
+            'create_task',
+            'update_task',
+            'complete_task',
+            'list_tasks',
+            'get_task',
+            'log_decision',
+            'link_tasks',
+            'set_blocker',
+          ],
+          scopes: ['read', 'write'],
+          instructions:
+            "You are the user's Daily Assistant. Start conversations by calling get_daily_brief when helpful, surface blockers and urgent commitments, and help manage tasks and decisions.",
+          status: 'active',
+        },
+        {
+          ownerId: user._id,
+          name: 'Project Planner',
+          toolAllowlist: [
+            'list_tasks',
+            'get_task',
+            'create_task',
+            'update_task',
+            'link_tasks',
+            'set_blocker',
+            'log_decision',
+          ],
+          scopes: ['read', 'write'],
+          instructions:
+            'You are the Project Planner. Help break down initiatives, map dependencies with link_tasks, identify bottlenecks, and log architectural decisions.',
+          status: 'active',
+        },
+        {
+          ownerId: user._id,
+          name: 'Read-Only Observer',
+          toolAllowlist: ['get_daily_brief', 'list_tasks', 'get_task'],
+          scopes: ['read'],
+          instructions:
+            'You are a Read-Only Observer. You can inspect tasks and retrieve the daily brief, but cannot make edits or create data.',
+          status: 'active',
+        },
+      ];
+      for (const grp of defaults) {
+        await Endpoint.create(grp);
+      }
+      endpoints = await Endpoint.find({ ownerId: user._id, status: 'active' })
+        .sort({ createdAt: 1 })
+        .lean();
+    }
+
+    const workflows = endpoints.map((e) => ({
+      id: e._id.toString(),
+      name: e.name,
+      slug: e.slug,
+      mcpUrl: `${publicUrl}/mcp/${e.slug}`,
+      toolAllowlist: e.toolAllowlist || [],
+      scopes: e.scopes || ['read'],
+      instructions: e.instructions ?? null,
+      isDefault: e.name.trim().toLowerCase() === 'daily assistant',
+      isPublic: false,
+    }));
+
+    // Put Daily Assistant first so it's always the natural default
+    workflows.sort((a, b) => (a.isDefault === b.isDefault ? 0 : a.isDefault ? -1 : 1));
+
+    res.json({
+      success: true,
+      workflows,
+    });
+  } catch (err) {
+    logger.error({ err }, 'Failed to fetch eco workflows');
+    res.status(500).json({ error: 'Failed to load MCP Hub workflows' });
+  }
 });
